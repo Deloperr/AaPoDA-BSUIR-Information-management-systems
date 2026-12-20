@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Kafka Lab · Панель кластера</title>
+  <style>
+    :root {
+      --navy: #121f2b;
+      --canvas: #edf2f2;
+      --surface: #fff;
+      --ink: #172a33;
+      --muted: #465f68;
+      --line: #cdd9db;
+      --teal: #006453;
+      --teal-hover: #004e41;
+      --positive: #00634c;
+      --warning: #855306;
+      --negative: #9d292d;
+      --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+      font-size: .95rem;
+      line-height: 1.5;
+    }
+    h1, h2, h3, p { margin: 0; }
+    .shell { width: min(1200px, 100% - 48px); margin-inline: auto; }
+    .masthead { background: var(--navy); color: #fff; border-bottom: 4px solid #21b49a; }
+    .masthead .shell {
+      min-height: 106px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px 36px;
+      padding-block: 18px;
+    }
+    .branding { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+    .branding h1 { font-size: clamp(1.65rem, 3.5vw, 2.45rem); letter-spacing: -.055em; line-height: 1.12; }
+    .branding p { color: #b6c8cf; }
+    .access label { color: #e0eaed; }
+    .access input { width: min(235px, 68vw); min-height: 37px; background: #203140; color: #fff; border-color: #667d8a; }
+    .access input::placeholder { color: #b6c8cf; }
+    .access .inline { flex-wrap: nowrap; }
+    .access button { min-height: 37px; color: #e0eaed; background: #203140; border-color: #667d8a; }
+    .access button:hover { background: #304558; }
+    main { padding-block: 24px 48px; }
+    .cluster-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 18px;
+      margin-bottom: 10px;
+    }
+    .cluster-bar h2 { font-size: 1.08rem; }
+    .freshness { color: var(--muted); font-size: .83rem; }
+    .notice {
+      background: #fcecec;
+      border-left: 4px solid var(--negative);
+      color: #742023;
+      padding: 10px 12px;
+      margin: 12px 0;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    .node-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .node {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-top: 3px solid #8da1aa;
+      padding: 14px;
+      min-width: 0;
+    }
+    .node[data-status="online"] { border-top-color: #00846b; }
+    .node[data-status="starting"] { border-top-color: #b78025; }
+    .node-head { display: flex; align-items: baseline; justify-content: space-between; gap: 9px; flex-wrap: wrap; }
+    .node h3 { font-size: 1rem; }
+    .node .host { margin-block: 3px 11px; color: var(--muted); font: .8rem/1.5 var(--mono); overflow-wrap: anywhere; }
+    .health { font-size: .8rem; color: var(--muted); font-weight: 650; }
+    .health::before { content: ""; display: inline-block; width: .56rem; height: .56rem; margin-right: .4rem; border-radius: 50%; background: currentColor; }
+    .node[data-status="online"] .health { color: var(--positive); }
+    .node[data-status="starting"] .health { color: var(--warning); }
+    .node[data-status="offline"] .health { color: var(--negative); }
+    .node .hint { margin-top: 7px; color: var(--negative); overflow-wrap: anywhere; }
+    .node-counts { color: var(--muted); font-size: .8rem; margin-bottom: 10px; white-space: normal; }
+    .workspace { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.25fr); gap: 16px; margin-top: 19px; align-items: start; }
+    .stack { display: grid; gap: 16px; }
+    .panel { background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+    .panel > header { padding: 12px 15px; border-bottom: 1px solid var(--line); background: #f9fbfb; }
+    .panel h2 { font-size: 1rem; }
+    .panel-body { padding: 14px 15px; }
+    .form { display: grid; gap: 11px; }
+    .form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(92px, .39fr); gap: 8px; align-items: end; }
+    .inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    label { display: block; font-size: .82rem; font-weight: 650; margin-bottom: 3px; }
+    input, select, textarea, button { font: inherit; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid #aebfc2;
+      border-radius: 3px;
+      padding: 7px 9px;
+      min-height: 40px;
+    }
+    textarea { min-height: 105px; resize: vertical; }
+    button {
+      background: var(--teal);
+      border: 1px solid var(--teal);
+      border-radius: 3px;
+      color: #fff;
+      font-weight: 650;
+      padding: 6px 11px;
+      min-height: 39px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--teal-hover); }
+    button.secondary { background: #f7fbfa; border-color: #a4bfbb; color: #144c44; }
+    button.secondary:hover { background: #e3f0ed; }
+    button.stop { background: #fdf7f7; border-color: #d7b4b4; color: #8c282b; }
+    button.stop:hover { background: #fae7e7; }
+    button:disabled { opacity: .53; cursor: default; }
+    :focus-visible { outline: 3px solid #13836e; outline-offset: 2px; }
+    .masthead :focus-visible { outline-color: #71e6cb; }
+    .hint { color: var(--muted); font-size: .82rem; }
+    .result { min-height: 1.15em; color: var(--positive); font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .result[data-error="true"] { color: var(--negative); }
+    .topic-menu { margin-bottom: 13px; }
+    .scroll-table { overflow: auto; }
+    table { border-collapse: collapse; width: 100%; text-align: left; }
+    th {
+      background: #eef4f3;
+      color: #28494c;
+      font-size: .78rem;
+      white-space: nowrap;
+    }
+    th, td { padding: 8px 7px; border-bottom: 1px solid var(--line); }
+    td { font: .84rem/1.4 var(--mono); white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr[data-degraded="true"] { background: #fff5e4; }
+    .table-note { margin-top: 9px; }
+    .consumer-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+    .consumer-state { margin: 8px 0; }
+    .record-wrap { min-height: 82px; max-height: 310px; }
+    .records { width: 100%; }
+    .records td:last-child { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 155px; }
+    .records td { vertical-align: top; }
+    .records th { position: sticky; top: 0; }
+    .empty { color: var(--muted); font-size: .85rem; padding: 10px 0 2px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 760px) {
+      .shell { width: min(100% - 24px, 1200px); }
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .node { padding: 10px; }
+      .node-head { display: block; }
+    }
+    @media (max-width: 480px) {
+      .node-grid { grid-template-columns: minmax(0, 1fr); }
+      .node-head { display: flex; }
+      .masthead .shell { padding-block: 14px; }
+      .access input { width: min(215px, 65vw); }
+      .consumer-form { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell">
+      <div class="branding">
+        <h1>Kafka Lab</h1>
+        <p>Панель кластера</p>
+      </div>
+      <form class="access" id="access-form">
+        <label for="access-token">Токен управления</label>
+        <div class="inline">
+          <input id="access-token" type="password" placeholder="Для управления и записи" autocomplete="off" spellcheck="false">
+          <button type="submit">Применить</button>
+        </div>
+        <p id="access-result" class="freshness" role="status" hidden></p>
+      </form>
+      <p id="demo-mode" class="freshness" hidden>Локальное демо · Ключ не нужен</p>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section aria-labelledby="cluster-title">
+      <div class="cluster-bar">
+        <h2 id="cluster-title">Брокеры <span id="online-count" class="freshness"></span></h2>
+        <p id="freshness" class="freshness">Загружаем состояние…</p>
+      </div>
+      <p class="notice" id="cluster-error" role="status" hidden></p>
+      <div class="node-grid" id="brokers"></div>
+      <p id="broker-result" class="result" role="status" hidden></p>
+    </section>
+
+    <div class="workspace">
+      <div class="stack">
+        <section class="panel" aria-labelledby="topics-title">
+          <header><h2 id="topics-title">Топики</h2></header>
+          <div class="panel-body">
+            <div class="topic-menu">
+              <label for="topic-select">Активный топик</label>
+              <select id="topic-select" disabled><option value="">Загрузка…</option></select>
+            </div>
+            <form class="form" id="topic-form">
+              <div class="form-row">
+                <div>
+                  <label for="topic-name">Имя нового топика</label>
+                  <input id="topic-name" name="topic" placeholder="lab4-demo" maxlength="63" pattern="[A-Za-z0-9_\-][A-Za-z0-9._\-]{0,62}" required>
+                </div>
+                <div>
+                  <label for="partition-count">Партиции</label>
+                  <input id="partition-count" name="partitions" type="number" min="1" max="48" value="6" required>
+                </div>
+              </div>
+              <div><button id="create-topic" type="submit" disabled>Создать топик</button></div>
+              <p id="topic-result" class="result" role="status" hidden></p>
+            </form>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="producer-title">
+          <header><h2 id="producer-title">Продюсер</h2></header>
+          <form class="panel-body form" id="produce-form">
+            <div class="inline">
+              <button id="claim-producer" type="button" disabled>Стать продюсером</button>
+              <button id="release-producer" type="button" class="stop" hidden>Освободить роль</button>
+              <span class="hint" id="producer-status" role="status"></span>
+            </div>
+            <div>
+              <label for="message">Сообщения</label>
+              <textarea id="message" name="text" placeholder="Одно сообщение в строке" aria-describedby="produce-topic" required></textarea>
+            </div>
+            <p class="hint" id="produce-topic">Выбери топик для записи.</p>
+            <div><button id="send-records" type="submit" disabled>Отправить</button></div>
+            <p id="produce-result" class="result" role="status" hidden></p>
+          </form>
+        </section>
+
+        <section class="panel" aria-labelledby="consumer-title">
+          <header><h2 id="consumer-title">Консьюмер</h2></header>
+          <div class="panel-body">
+            <form class="consumer-form" id="consumer-form">
+              <div>
+                <label for="consumer-group">Группа</label>
+                <input id="consumer-group" name="group" value="lab4-demo-group" maxlength="63" pattern="[A-Za-z0-9_\-][A-Za-z0-9._\-]{0,62}" required>
+              </div>
+              <div class="inline">
+                <button id="subscribe" type="submit" disabled>Подключиться</button>
+                <button id="unsubscribe" class="stop" type="button" disabled>Отключиться</button>
+              </div>
+            </form>
+            <div class="inline" id="active-groups" aria-label="Группы с подключёнными участниками"></div>
+            <p id="consumer-state" class="consumer-state hint" role="status">Консьюмер отключён.</p>
+            <p id="consumer-result" class="result" role="status" hidden></p>
+            <div class="scroll-table record-wrap" id="record-wrap" role="region" aria-label="Полученные сообщения" tabindex="0" hidden>
+              <table class="records">
+                <thead><tr><th scope="col">Партиция</th><th scope="col">Смещение</th><th scope="col">Сообщение</th></tr></thead>
+                <tbody id="record-list"></tbody>
+              </table>
+            </div>
+            <p id="no-records" class="empty">Здесь появятся полученные сообщения.</p>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="activity-title">
+        <header><h2 id="activity-title">Распределение партиций</h2></header>
+        <div class="panel-body">
+          <div class="scroll-table" id="partition-wrap" role="region" aria-label="Состояние партиций" tabindex="0" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Партиция</th><th scope="col">Лидер</th><th scope="col">Реплики</th><th scope="col">ISR</th>
+                  <th scope="col">Конец журнала</th><th scope="col">Lag</th>
+                </tr>
+              </thead>
+              <tbody id="partitions"></tbody>
+            </table>
+          </div>
+          <p id="no-partitions" class="empty">Выбери топик, чтобы увидеть его партиции.</p>
+          <p class="table-note hint">
+            ISR — реплики, синхронные с лидером. Конец журнала — смещение следующей записи. Lag показывает отставание указанной группы.
+          </p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    "use strict";
+
+    const element = id => document.getElementById(id);
+    const topicSelect = element("topic-select");
+    const groupInput = element("consumer-group");
+    const inProgress = new Set();
+    const nodes = new Map();
+    const timeFormat = new Intl.DateTimeFormat("ru", { timeStyle: "medium" });
+    let adminToken = "";
+    let producerLease = "";
+    let clusterState = null;
+    let activeTopic = "";
+    let subscription = null;
+    let stateTimer;
+    let pollingState = false;
+    let stateRequested = false;
+    let pollGeneration = 0;
+    let recordCount = 0;
+
+    function result(id, message, error = false) {
+      const field = element(id);
+      field.hidden = !message;
+      field.dataset.error = String(error);
+      field.textContent = message || "";
+    }
+
+    async function request(path, values, authenticated = false) {
+      const options = { cache: "no-store", signal: AbortSignal.timeout(values ? 65000 : 20000) };
+      if (values) {
+        options.method = "POST";
+        options.body = new URLSearchParams(values);
+      }
+      if (authenticated && clusterState?.localDemo) options.headers = { "X-Lab-Local-Demo": "1" };
+      else if (authenticated && adminToken) options.headers = { "X-Lab-Token": adminToken };
+      const response = await fetch(path, options);
+      let body;
+      try {
+        body = await response.json();
+      } catch {
+        throw new Error("Сервер вернул неожиданный ответ (HTTP " + response.status + ").");
+      }
+      if (!response.ok) {
+        const error = new Error(body.error || "Ошибка сервера (HTTP " + response.status + ").");
+        error.status = response.status;
+        throw error;
+      }
+      return body;
+    }
+
+    function makeNode(id) {
+      const card = document.createElement("article");
+      card.className = "node";
+      card.dataset.status = "unknown";
+      card.innerHTML =
+        '<div class="node-head"><h3></h3><span class="health"></span></div>' +
+        '<p class="host"></p><p class="node-counts"></p>' +
+        '<div class="inline"><button class="secondary" type="button">Запустить</button>' +
+        '<button class="stop" type="button">Остановить</button></div><p class="hint" hidden></p>';
+      card.querySelector("h3").textContent = "Брокер " + id;
+      const [start, stop] = card.querySelectorAll("button");
+      start.setAttribute("aria-label", "Запустить брокер " + id);
+      stop.setAttribute("aria-label", "Остановить брокер " + id);
+      start.onclick = () => controlBroker(id, "start");
+      stop.onclick = () => controlBroker(id, "stop");
+      element("brokers").append(card);
+      return { card, start, stop, data: null };
+    }
+
+    function renderBrokers(brokers, partitions) {
+      for (let id = 1; id <= 3; id++) {
+        const node = nodes.get(id);
+        const broker = brokers.find(item => Number(item.id) === id);
+        node.data = broker;
+        let status = "unknown";
+        if (broker?.online) status = "online";
+        else if (broker?.running) status = "starting";
+        else if (broker?.running === false) status = "offline";
+        node.card.dataset.status = status;
+        node.card.querySelector(".health").textContent = {
+          online: "В сети", starting: "Запуск / ожидание", offline: "Остановлен", unknown: "Нет данных"
+        }[status];
+        node.card.querySelector(".host").textContent = broker?.host || "Адрес неизвестен";
+        const leaders = partitions.filter(partition => Number(partition.leader) === id).length;
+        const replicas = partitions.filter(partition => (partition.replicas || []).some(replica => Number(replica) === id)).length;
+        const counted = partitions.length ? "Лидерств: " + leaders + " · реплик: " + replicas : "Партиции активного топика: —";
+        node.card.querySelector(".node-counts").textContent = counted;
+        const detail = node.card.querySelector(".hint");
+        detail.textContent = broker?.error || "";
+        detail.hidden = !detail.textContent;
+      }
+      const online = brokers.filter(broker => broker.online).length;
+      element("online-count").textContent = brokers.length ? online + " из 3 в сети" : "";
+    }
+
+    function renderTopics(topics) {
+      const remembered = activeTopic;
+      const placeholder = new Option(topics.length ? "Выбери топик" : "Топиков пока нет", "");
+      topicSelect.replaceChildren(placeholder, ...topics.map(topic => new Option(topic, topic)));
+      if (remembered && !topics.includes(remembered)) {
+        topicSelect.add(new Option(remembered, remembered));
+      }
+      topicSelect.value = remembered || topics[0] || "";
+      activeTopic = topicSelect.value;
+      topicSelect.disabled = !topics.length && !activeTopic;
+    }
+
+    function cell(row, value) {
+      const data = document.createElement("td");
+      data.textContent = value == null || value === "" ? "—" : String(value);
+      row.append(data);
+    }
+
+    function renderPartitions(partitions) {
+      element("partition-wrap").hidden = !partitions.length;
+      element("no-partitions").hidden = partitions.length > 0;
+      element("no-partitions").textContent = activeTopic ?
+        "Пока нет данных о партициях выбранного топика." : "Выбери топик, чтобы увидеть его партиции.";
+      const fragment = document.createDocumentFragment();
+      for (const partition of partitions) {
+        const row = document.createElement("tr");
+        const leader = Number(partition.leader);
+        const replicas = partition.replicas || [];
+        const isr = partition.isr || [];
+        row.dataset.degraded = String(partition.leader == null || leader < 0 || isr.length < replicas.length);
+        for (const value of [
+          partition.id, partition.leader == null || leader < 0 ? null : partition.leader, replicas.join(", "),
+          isr.join(", "), partition.end < 0 ? null : partition.end, partition.lag < 0 ? null : partition.lag
+        ]) cell(row, value);
+        fragment.append(row);
+      }
+      element("partitions").replaceChildren(fragment);
+    }
+
+    function updateControls() {
+      const demo = clusterState?.localDemo === true;
+      const canManage = demo || Boolean(adminToken);
+      element("access-form").hidden = demo;
+      element("demo-mode").hidden = !demo;
+      element("create-topic").disabled = !canManage || inProgress.has("topic");
+      const changingRole = inProgress.has("producer-role");
+      element("claim-producer").hidden = Boolean(producerLease);
+      element("claim-producer").disabled = !canManage || !clusterState || clusterState.producerOccupied || changingRole;
+      element("release-producer").hidden = !producerLease;
+      element("release-producer").disabled = changingRole || inProgress.has("produce");
+      element("producer-status").textContent = producerLease ? "Ты продюсер" :
+        clusterState?.producerOccupied ? "Роль занята" : !canManage ? "Введи ключ организатора" : "Роль свободна";
+      element("send-records").disabled = !canManage || !producerLease || !activeTopic ||
+        inProgress.has("produce") || changingRole;
+      element("subscribe").disabled = !activeTopic || Boolean(subscription) || inProgress.has("subscribe");
+      element("unsubscribe").disabled = !subscription || inProgress.has("subscribe");
+      groupInput.disabled = Boolean(subscription) || inProgress.has("subscribe");
+      for (const button of element("active-groups").querySelectorAll("button")) {
+        button.disabled = groupInput.disabled;
+      }
+      element("produce-topic").textContent = activeTopic ? "Топик записи: " + activeTopic : "Выбери топик для записи.";
+      for (const [id, node] of nodes) {
+        const busy = inProgress.has("broker-" + id);
+        node.start.disabled = !canManage || busy || node.data?.running === true || node.data?.online === true;
+        node.stop.disabled = !canManage || busy || node.data?.running === false;
+      }
+    }
+
+    async function refreshState() {
+      clearTimeout(stateTimer);
+      if (pollingState) {
+        stateRequested = true;
+        return;
+      }
+      pollingState = true;
+      stateRequested = false;
+      const requestedTopic = activeTopic;
+      const requestedGroup = groupInput.value.trim();
+      const query = new URLSearchParams({ topic: requestedTopic, group: requestedGroup });
+      try {
+        clusterState = await request("/api/state?" + query);
+        renderTopics(clusterState.topics || []);
+        const groupList = element("active-groups");
+        groupList.replaceChildren();
+        if (activeTopic && activeTopic === requestedTopic) {
+          const groups = Object.entries(clusterState.activeGroups || {});
+          for (const [group, count] of groups) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = group + " (" + count + ")";
+            button.onclick = () => {
+              groupInput.value = group;
+              element("consumer-form").requestSubmit();
+            };
+            groupList.append(button);
+          }
+          if (!groups.length) groupList.textContent = "Пока никто не подключён к этому топику.";
+        }
+        const partitions = activeTopic === requestedTopic && requestedGroup === groupInput.value.trim() ?
+          (clusterState.partitions || []) : [];
+        renderBrokers(clusterState.brokers || [], partitions);
+        renderPartitions(partitions);
+        result("cluster-error", clusterState.error, true);
+        element("freshness").textContent = "Обновлено в " + timeFormat.format(new Date());
+        if (activeTopic && activeTopic !== requestedTopic) stateRequested = true;
+      } catch (error) {
+        result("cluster-error", error.message, true);
+        element("freshness").textContent = clusterState ? "Последние данные могут быть устаревшими" : "Панель недоступна";
+      } finally {
+        pollingState = false;
+        updateControls();
+        stateTimer = setTimeout(refreshState, stateRequested ? 0 : 3500);
+      }
+    }
+
+    async function operate(key, output, action) {
+      if (inProgress.has(key)) return;
+      inProgress.add(key);
+      result(output, "Выполняется…");
+      updateControls();
+      try {
+        await action();
+      } catch (error) {
+        result(output, error.message, true);
+      } finally {
+        inProgress.delete(key);
+        updateControls();
+      }
+    }
+
+    function controlBroker(id, action) {
+      if (action === "stop" && !confirm("Остановить брокер " + id + "?")) return;
+      operate("broker-" + id, "broker-result", async () => {
+        const reply = await request("/api/broker", { id, action }, true);
+        result("broker-result", reply.message);
+        refreshState();
+      });
+    }
+
+    function addRecords(records) {
+      if (!records?.length) return;
+      const list = element("record-list");
+      const wrap = element("record-wrap");
+      const atEnd = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 48;
+      const additions = document.createDocumentFragment();
+      for (const record of records) {
+        const row = document.createElement("tr");
+        cell(row, record.partition);
+        cell(row, record.offset);
+        cell(row, record.text);
+        additions.append(row);
+      }
+      list.append(additions);
+      while (list.rows.length > 200) list.deleteRow(0);
+      recordCount += records.length;
+      wrap.hidden = false;
+      element("no-records").hidden = true;
+      if (atEnd) wrap.scrollTop = wrap.scrollHeight;
+    }
+
+    async function receiveMessages(generation) {
+      if (generation !== pollGeneration || !subscription) return;
+      const current = subscription;
+      const query = new URLSearchParams({ id: current.id });
+      try {
+        const payload = await request("/api/messages?" + query);
+        if (generation !== pollGeneration) return;
+        addRecords(payload.records);
+        result("consumer-result", payload.error, true);
+        const assigned = payload.assigned?.length ? payload.assigned.join(", ") : "пока нет";
+        element("consumer-state").textContent = current.group + " · " + current.topic +
+          " · партиции: " + assigned + " · получено: " + recordCount;
+      } catch (error) {
+        if (generation !== pollGeneration) return;
+        result("consumer-result", error.message, true);
+        if ([400, 404, 410].includes(error.status)) {
+          disconnectConsumer();
+          return;
+        }
+      }
+      if (generation === pollGeneration) setTimeout(() => receiveMessages(generation), 1600);
+    }
+
+    function disconnectConsumer() {
+      subscription = null;
+      pollGeneration++;
+      element("consumer-state").textContent = "Консьюмер отключён.";
+      updateControls();
+      refreshState();
+    }
+
+    element("access-form").onsubmit = event => {
+      event.preventDefault();
+      adminToken = element("access-token").value.trim();
+      result("access-result", adminToken ? "Токен будет проверен при выполнении команды." : "Доступно наблюдение и чтение.");
+      updateControls();
+    };
+
+    topicSelect.onchange = () => {
+      activeTopic = topicSelect.value;
+      renderPartitions([]);
+      updateControls();
+      refreshState();
+    };
+    groupInput.onchange = refreshState;
+
+    element("topic-form").onsubmit = event => {
+      event.preventDefault();
+      const fields = Object.fromEntries(new FormData(event.currentTarget));
+      operate("topic", "topic-result", async () => {
+        const reply = await request("/api/topic", fields, true);
+        activeTopic = fields.topic;
+        result("topic-result", reply.message);
+        element("topic-name").value = "";
+        refreshState();
+      });
+    };
+
+    element("claim-producer").onclick = () => operate("producer-role", "produce-result", async () => {
+      const reply = await request("/api/producer/claim", {}, true);
+      producerLease = reply.lease;
+      clusterState.producerOccupied = true;
+      result("produce-result", "");
+      refreshState();
+    });
+
+    element("release-producer").onclick = () => operate("producer-role", "produce-result", async () => {
+      await request("/api/producer/release", { lease: producerLease });
+      producerLease = "";
+      refreshState();
+    });
+
+    setInterval(async () => {
+      const lease = producerLease;
+      if (!lease) return;
+      try {
+        await request("/api/producer/keep", { lease });
+      } catch (error) {
+        if (producerLease === lease && error.status === 403) {
+          producerLease = "";
+          updateControls();
+          refreshState();
+        }
+      }
+    }, 10000);
+
+    window.addEventListener("pagehide", () => {
+      if (producerLease && !inProgress.has("produce")) {
+        navigator.sendBeacon("/api/producer/release", new URLSearchParams({ lease: producerLease }));
+        producerLease = "";
+      }
+    });
+
+    element("produce-form").onsubmit = event => {
+      event.preventDefault();
+      const message = element("message");
+      const text = message.value;
+      const topic = activeTopic;
+      if (!topic || !text.trim() || !producerLease) return;
+      operate("produce", "produce-result", async () => {
+        const reply = await request("/api/produce", { topic, text, lease: producerLease }, true);
+        result("produce-result", reply.message);
+        if (message.value === text) message.value = "";
+        refreshState();
+      });
+    };
+
+    element("consumer-form").onsubmit = event => {
+      event.preventDefault();
+      const topic = activeTopic;
+      const group = groupInput.value.trim();
+      if (!topic || !group) return;
+      operate("subscribe", "consumer-result", async () => {
+        const reply = await request("/api/subscribe", { topic, group });
+        if (!reply.id) throw new Error("Сервер не вернул идентификатор консьюмера.");
+        subscription = { id: reply.id, topic, group };
+        recordCount = 0;
+        element("record-list").replaceChildren();
+        element("record-wrap").hidden = true;
+        element("no-records").hidden = false;
+        element("consumer-state").textContent = "Подключаемся к " + topic + "…";
+        receiveMessages(++pollGeneration);
+        refreshState();
+      });
+    };
+
+    element("unsubscribe").onclick = () => {
+      if (!subscription) return;
+      operate("subscribe", "consumer-result", async () => {
+        const current = subscription;
+        let reply;
+        try {
+          reply = await request("/api/unsubscribe", { id: current.id });
+        } catch (error) {
+          if ([400, 404, 410].includes(error.status)) disconnectConsumer();
+          throw error;
+        }
+        disconnectConsumer();
+        result("consumer-result", reply.message);
+      });
+    };
+
+    window.addEventListener("pagehide", event => {
+      if (!event.persisted && subscription) {
+        navigator.sendBeacon("/api/unsubscribe", new URLSearchParams({ id: subscription.id }));
+      }
+    });
+
+    for (let id = 1; id <= 3; id++) nodes.set(id, makeNode(id));
+    renderBrokers([], []);
+    updateControls();
+    refreshState();
+  </script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="web-socket" default="build">
+    <property file="nbproject/private/local.properties"/>
+    <property name="tomcat.home" location="C:/apache-tomcat-9.0.111"/>
+    <property name="lib" location="../lib"/>
+    <target name="compile">
+        <mkdir dir="build/classes"/>
+        <javac srcdir="src/java" destdir="build/classes" release="17"
+               encoding="UTF-8" includeantruntime="false">
+            <classpath>
+                <pathelement location="${lib}/javax.servlet-api-3.1.0.jar"/>
+                <pathelement location="${lib}/javax.websocket-api-1.1.jar"/>
+                <pathelement location="${lib}/javax.websocket-client-api-1.1.jar"/>
+                <pathelement location="${tomcat.home}/bin/tomcat-juli.jar"/>
+            </classpath>
+        </javac>
+    </target>
+    <target name="build" depends="compile">
+        <mkdir dir="dist"/>
+        <copy file="build/classes/websocket/chat/ChatAnnotation.class"
+              tofile="dist/ChatAnnotation.class"/>
+    </target>
+    <target name="deploy" depends="build">
+        <available file="${tomcat.home}/webapps/examples/WEB-INF/classes/websocket/chat" type="dir" property="examples.present"/>
+        <fail unless="examples.present" message="Tomcat examples not found"/>
+        <copy file="dist/ChatAnnotation.class" overwrite="true"
+              todir="${tomcat.home}/webapps/examples/WEB-INF/classes/websocket/chat"/>
+        <copy file="web/websocket/chat.xhtml" overwrite="true"
+              todir="${tomcat.home}/webapps/examples/websocket"/>
+    </target>
+    <target name="clean">
+        <delete dir="build"/>
+        <delete dir="dist"/>
+    </target>
+</project>

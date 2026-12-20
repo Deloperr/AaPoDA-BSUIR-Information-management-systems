@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="TimeService" default="build">
+    <property file="nbproject/private/local.properties"/>
+    <property name="tomcat.home" location="C:/apache-tomcat-9.0.111"/>
+    <property name="jersey.dir" location="C:/Program Files/NetBeans-21/netbeans/enterprise/modules/ext/jersey2"/>
+    <property name="lib" location="../lib"/>
+    <patternset id="jersey">
+        <include name="jersey-client-2.35.jar"/>
+        <include name="jersey-common-2.35.jar"/>
+        <include name="jersey-container-servlet*-2.35.jar"/>
+        <include name="jersey-hk2-2.35.jar"/>
+        <include name="jersey-server-2.35.jar"/>
+        <include name="hk2-*.jar"/>
+        <include name="aopalliance-repackaged-*.jar"/>
+        <include name="jakarta.inject-*.jar"/>
+        <include name="jakarta.validation-api-*.jar"/>
+        <include name="osgi-resource-locator-*.jar"/>
+    </patternset>
+    <target name="compile">
+        <mkdir dir="build/classes"/>
+        <javac srcdir="src/java" destdir="build/classes" release="17"
+               encoding="UTF-8" includeantruntime="false">
+            <classpath>
+                <pathelement location="${lib}/javax.ws.rs-api-2.1.1.jar"/>
+            </classpath>
+        </javac>
+    </target>
+    <target name="build" depends="compile">
+        <mkdir dir="dist"/>
+        <war destfile="dist/TimeService.war" webxml="web/WEB-INF/web.xml">
+            <classes dir="build/classes"/>
+            <lib file="${lib}/javax.ws.rs-api-2.1.1.jar"/>
+            <lib dir="${jersey.dir}"><patternset refid="jersey"/></lib>
+        </war>
+    </target>
+    <target name="deploy" depends="build">
+        <copy file="dist/TimeService.war" todir="${tomcat.home}/webapps"/>
+    </target>
+    <target name="clean">
+        <delete dir="build"/>
+        <delete dir="dist"/>
+    </target>
+</project>

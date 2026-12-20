@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+      <head>
+        <title></title>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    </head>
+    <body bgcolor="#aaccff">
+        <table width="100%">
+        <tr>
+        <td width="45%" valign="top">
+        <Font color="green" size="10">
+         Форма для работы со словарем
+        </Font>
+        <br>
+        <br>
+        <form name="frm" method="Get" action="MyServlet">
+           
+            <Font color="blue" size="6"> Введите русское слово:</Font><Input type="Text" name="txt" value=""/>
+            <br>
+            <br>
+ <Font color="blue" size="6">Перевод: </Font><input type="text" name ="trans" value="     "/><br>
+        <h4>Кликни здесь для получения перевода :<Input type="submit" value="Перевести"/>
+        </h4>
+           
+        </form>
+        <form name="frm2" method="Get" action="MyServlet">
+            <input type="hidden" name="dir" value="en-ru"/>
+            <Font color="blue" size="6"> Введите английское слово:</Font><Input type="Text" name="txt" value=""/>
+            <br>
+            <br>
+ <Font color="blue" size="6">Перевод: </Font><input type="text" name ="trans" value="     "/><br>
+        <h4>Кликни здесь для получения обратного перевода :<Input type="submit" value="Перевести"/>
+        </h4>
+        </form>
+        <form name="frm3" method="Get" action="WordViewServlet" target="wordFrame">
+            <h4>Кликни здесь для вывода документа :<Input type="submit" value="Показать документ Word"/></h4>
+        </form>
+        <form name="frm4" method="Get" action="PlatinumServlet" target="wordFrame">
+            <h4>Кликни здесь для вывода цены с биржи :<Input type="submit" value="Показать цену на платину"/></h4>
+        </form>
+        <h4><a href="WordServlet">Скачать документ Word</a></h4>
+        </td>
+        <td width="55%" valign="top">
+            <iframe name="wordFrame" width="100%" height="700" style="background-color: white"></iframe>
+        </td>
+        </tr>
+        </table>
+    </body>
+</html>

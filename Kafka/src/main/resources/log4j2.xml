@@ -1,0 +1,4 @@
+<Configuration>
+  <Appenders><Console name="console" target="SYSTEM_ERR"><PatternLayout pattern="%d{HH:mm:ss} %-5p %c{1} %m%n"/></Console></Appenders>
+  <Loggers><Root level="${sys:lab.log.level:-warn}"><AppenderRef ref="console"/></Root></Loggers>
+</Configuration>
